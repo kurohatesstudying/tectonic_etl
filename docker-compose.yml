@@ -1,0 +1,38 @@
+services:
+  # --- THE DATABASE ---
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: kuro
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: earthquake_db
+
+    ports:
+      - "5432:5432"
+
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./db_init:/docker-entrypoint-initdb.d
+
+    # THE SENIOR FIX The Pager System
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kuro -d earthquake_db"]
+      interval: 2s
+      timeout: 5s
+      retries: 5
+
+  # --- THE PYTHON ETL ---
+  etl:
+    build: .
+    environment:
+      # These are the "Sticky Notes" for src/load.py
+      POSTGRES_USER: kuro
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: earthquake_db
+      DB_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy # Do not boot Python until the db's healthcheck passes!
+
+volumes:
+  pg_data:
